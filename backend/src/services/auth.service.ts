@@ -9,6 +9,8 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from "../utils/tokens.js";
+import { formatClientInfo, type ClientInfo } from "../utils/request-context.js";
+import { ACCESS_ENTITY, recordAudit } from "./audit-logs.service.js";
 import { uploadCnhPhoto } from "./photo-storage.service.js";
 import { publishUsersUpdate } from "./realtime.service.js";
 
@@ -34,7 +36,7 @@ export const authService = {
     email: string;
     password: string;
     department: string;
-  }) {
+  }, client?: ClientInfo) {
     const existingUser = await usersRepository.findByEmail(data.email);
     if (existingUser) {
       throw new HttpError(409, "Já existe uma conta com este e-mail.");
@@ -65,6 +67,15 @@ export const authService = {
       },
       include: { department: true, role: true },
     });
+    await recordAudit(prisma, {
+      userId: user.id,
+      action: "REGISTER",
+      entity: "User",
+      entityId: user.id,
+      detail: [`Departamento: ${department.name}`, formatClientInfo(client)]
+        .filter(Boolean)
+        .join(" · "),
+    });
     publishUsersUpdate(user.id);
 
     const tokenUser = toTokenUser(user);
@@ -88,16 +99,46 @@ export const authService = {
     };
   },
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, client?: ClientInfo) {
     const user = await usersRepository.findByEmail(email);
-    if (!user || !user.active) {
+    // E-mail que nao existe nao e registrado: nao ha conta para apontar, e o
+    // campo pode conter qualquer coisa que a pessoa digitou (ate a senha).
+    if (!user) {
+      throw new HttpError(401, "E-mail ou senha inválidos.");
+    }
+
+    // Tentativas que falham nao tem autor confirmado: userId fica vazio e a
+    // conta visada vai como alvo.
+    if (!user.active) {
+      await recordAudit(prisma, {
+        userId: null,
+        action: "LOGIN_BLOCKED",
+        entity: ACCESS_ENTITY,
+        entityId: user.id,
+        detail: ["Conta desativada", formatClientInfo(client)].filter(Boolean).join(" · "),
+      });
       throw new HttpError(401, "E-mail ou senha inválidos.");
     }
 
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
     if (!passwordMatches) {
+      await recordAudit(prisma, {
+        userId: null,
+        action: "LOGIN_FAILED",
+        entity: ACCESS_ENTITY,
+        entityId: user.id,
+        detail: ["Senha incorreta", formatClientInfo(client)].filter(Boolean).join(" · "),
+      });
       throw new HttpError(401, "E-mail ou senha inválidos.");
     }
+
+    await recordAudit(prisma, {
+      userId: user.id,
+      action: "LOGIN",
+      entity: ACCESS_ENTITY,
+      entityId: user.id,
+      detail: formatClientInfo(client),
+    });
 
     const tokenUser = toTokenUser(user);
 
@@ -167,6 +208,13 @@ export const authService = {
       },
       include: { department: true, role: true },
     });
+    await recordAudit(prisma, {
+      userId,
+      action: "SUBMIT_CNH",
+      entity: "User",
+      entityId: userId,
+      detail: `Validade: ${data.cnh_expires_at.toLocaleDateString("pt-BR", { timeZone: "UTC" })}`,
+    });
     publishUsersUpdate(user.id);
     return {
       id: user.id,
@@ -200,6 +248,15 @@ export const authService = {
         mustChangePassword: false,
       },
       include: { department: true, role: true },
+    });
+    await recordAudit(prisma, {
+      userId,
+      action: "CHANGE_OWN_PASSWORD",
+      entity: "User",
+      entityId: userId,
+      detail: user.mustChangePassword
+        ? "Trocou a senha provisória"
+        : "Trocou a própria senha",
     });
     publishUsersUpdate(updatedUser.id);
 

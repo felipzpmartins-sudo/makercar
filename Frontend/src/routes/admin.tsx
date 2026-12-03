@@ -4,6 +4,7 @@ import {
   BarChart3,
   Car,
   ClipboardList,
+  FileClock,
   LogOut,
   ShieldCheck,
   Trash2,
@@ -66,6 +67,8 @@ function AdminRoute() {
   const canUseOwnerTools =
     sessionHasPermission(session?.permissions, "reservations:delete-history") &&
     sessionHasPermission(session?.permissions, "vehicles:reset-mileage");
+  // Auditoria e exclusiva do dono: o backend exige "audit:read" e isSupremeOwner().
+  const canViewAudit = isSupremeOwnerRole(session?.user.role.name);
 
   const refreshDeletedReservations = useCallback(async () => {
     if (!isSupremeOwnerRole(session?.user.role.name)) {
@@ -274,6 +277,16 @@ function AdminRoute() {
           },
         ]
       : []),
+    ...(canViewAudit
+      ? [
+          {
+            id: "auditoria",
+            label: "Auditoria",
+            description: "Quem fez o quê",
+            icon: <FileClock />,
+          },
+        ]
+      : []),
   ];
 
   if (!isAdmin) {
@@ -354,6 +367,7 @@ function AdminRoute() {
             canManageUsers={canManageUsers}
             canEditReservationSchedule={canEditReservationSchedule}
             canUseOwnerTools={canUseOwnerTools}
+            canViewAudit={canViewAudit}
             currentUserId={session.user.id}
             onChangeUserRole={changeUserRole}
             onChangeCnhStatus={changeCnhStatus}

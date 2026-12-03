@@ -1,7 +1,13 @@
 import type { Request, Response } from "express";
 
 import { meetingRoomsService } from "../services/meeting-rooms.service.js";
+import { HttpError } from "../utils/http-error.js";
 import { hasPermission } from "../utils/permissions.js";
+
+function requireUser(req: Request) {
+  if (!req.user) throw new HttpError(401, "Usuário não autenticado.");
+  return req.user;
+}
 
 export const meetingRoomsController = {
   async list(req: Request, res: Response) {
@@ -17,10 +23,10 @@ export const meetingRoomsController = {
   },
 
   async create(req: Request, res: Response) {
-    res.status(201).json(await meetingRoomsService.create(req.body));
+    res.status(201).json(await meetingRoomsService.create(req.body, requireUser(req)));
   },
 
   async update(req: Request, res: Response) {
-    res.json(await meetingRoomsService.update(String(req.params.id), req.body));
+    res.json(await meetingRoomsService.update(String(req.params.id), req.body, requireUser(req)));
   },
 };

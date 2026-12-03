@@ -24,6 +24,7 @@ import {
   statusLabel as cnhStatusLabel,
   type CnhPreviewTarget,
 } from "@/components/CnhPreviewDialog";
+import { AuditLogPanel } from "@/components/AuditLogPanel";
 import { EmptyState, TableSkeleton } from "@/components/LoadingStates";
 import { ReservationDatePicker } from "@/components/ReservationDatePicker";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,8 @@ interface AdminPanelProps {
   canManageUsers: boolean;
   canEditReservationSchedule: boolean;
   canUseOwnerTools: boolean;
+  /** Auditoria: so o Imperador Supremo. O backend confere de novo. */
+  canViewAudit: boolean;
   currentUserId: string;
   onChangeUserRole: (userId: string, roleId: string) => void;
   onChangeCnhStatus: (userId: string, status: "PENDING" | "APPROVED" | "REJECTED") => void;
@@ -122,7 +125,8 @@ export type AdminSection =
   | "veiculos"
   | "historicoVeiculos"
   | "historicoGeral"
-  | "historicoExcluidas";
+  | "historicoExcluidas"
+  | "auditoria";
 
 const reservationStatuses: Array<ReservationStatus | "Todos"> = [
   "Todos",
@@ -173,6 +177,7 @@ export function AdminPanel({
   canManageUsers,
   canEditReservationSchedule,
   canUseOwnerTools,
+  canViewAudit,
   currentUserId,
   onChangeUserRole,
   onChangeCnhStatus,
@@ -792,6 +797,8 @@ export function AdminPanel({
             onRestore={onRestoreReservationHistory}
           />
         ) : null}
+
+        {activeSection === "auditoria" && canViewAudit ? <AuditLogPanel /> : null}
       </section>
       <Dialog
         open={Boolean(scheduleReservation)}

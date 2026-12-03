@@ -7,6 +7,8 @@ import {
   SUPREME_OWNER_EMAIL,
   SUPREME_OWNER_ROLE_NAME,
 } from "../utils/permissions.js";
+import type { AccessTokenPayload } from "../utils/tokens.js";
+import { recordAudit } from "./audit-logs.service.js";
 import { publishUsersUpdate } from "./realtime.service.js";
 
 const userSelect = {
@@ -25,6 +27,18 @@ const userSelect = {
   department: true,
   role: true,
 };
+
+type CnhStatusValue = "PENDING" | "APPROVED" | "REJECTED";
+
+const cnhStatusLabels: Record<CnhStatusValue, string> = {
+  PENDING: "Pendente",
+  APPROVED: "Aprovada",
+  REJECTED: "Recusada",
+};
+
+function cnhLabel(status: CnhStatusValue | null | undefined) {
+  return status ? cnhStatusLabels[status] : "Sem CNH";
+}
 
 async function assertRoleAssignmentIsAllowed(data: {
   email?: string;
@@ -85,31 +99,44 @@ export const usersService = {
     return user;
   },
 
-  async create(data: {
-    name: string;
-    email: string;
-    password: string;
-    department_id: string;
-    role_id: string;
-    active?: boolean;
-  }) {
+  async create(
+    data: {
+      name: string;
+      email: string;
+      password: string;
+      department_id: string;
+      role_id: string;
+      active?: boolean;
+    },
+    actor: AccessTokenPayload,
+  ) {
     await assertRoleAssignmentIsAllowed({
       email: data.email,
       role_id: data.role_id,
     });
 
     const passwordHash = await bcrypt.hash(data.password, 10);
-    const user = await prisma.user.create({
-      data: {
-        name: data.name,
-        email: data.email,
-        passwordHash,
-        departmentId: data.department_id,
-        roleId: data.role_id,
-        active: data.active ?? true,
-        mustChangePassword: false,
-      },
-      select: userSelect,
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name: data.name,
+          email: data.email,
+          passwordHash,
+          departmentId: data.department_id,
+          roleId: data.role_id,
+          active: data.active ?? true,
+          mustChangePassword: false,
+        },
+        select: userSelect,
+      });
+      await recordAudit(tx, {
+        userId: actor.id,
+        action: "CREATE_USER",
+        entity: "User",
+        entityId: created.id,
+        detail: `Perfil: ${created.role.name} · Departamento: ${created.department.name}`,
+      });
+      return created;
     });
     publishUsersUpdate(user.id);
     return user;
@@ -124,8 +151,9 @@ export const usersService = {
       department_id: string;
       role_id: string;
       active: boolean;
-      cnh_status: "PENDING" | "APPROVED" | "REJECTED";
+      cnh_status: CnhStatusValue;
     }>,
+    actor: AccessTokenPayload,
   ) {
     const currentUser = await this.get(id);
     assertSupremeOwnerIsNotRemoved(currentUser, data);
@@ -138,39 +166,103 @@ export const usersService = {
       ? await bcrypt.hash(data.password, 10)
       : undefined;
 
-    const user = await prisma.user.update({
-      where: { id },
-      data: {
-        name: data.name,
-        email: data.email,
-        passwordHash,
-        mustChangePassword: data.password ? true : undefined,
-        departmentId: data.department_id,
-        roleId: data.role_id,
-        active: data.active,
-        cnhStatus: data.cnh_status,
-        cnhReviewedAt: data.cnh_status ? new Date() : undefined,
-      },
-      select: userSelect,
+    const user = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: {
+          name: data.name,
+          email: data.email,
+          passwordHash,
+          mustChangePassword: data.password ? true : undefined,
+          departmentId: data.department_id,
+          roleId: data.role_id,
+          active: data.active,
+          cnhStatus: data.cnh_status,
+          cnhReviewedAt: data.cnh_status ? new Date() : undefined,
+        },
+        select: userSelect,
+      });
+
+      const changes: string[] = [];
+      if (updated.role.id !== currentUser.role.id) {
+        changes.push(`Perfil: ${currentUser.role.name} → ${updated.role.name}`);
+      }
+      if (updated.name !== currentUser.name) {
+        changes.push(`Nome: ${currentUser.name} → ${updated.name}`);
+      }
+      if (updated.email !== currentUser.email) {
+        changes.push(`E-mail: ${currentUser.email} → ${updated.email}`);
+      }
+      if (updated.department.id !== currentUser.department.id) {
+        changes.push(
+          `Departamento: ${currentUser.department.name} → ${updated.department.name}`,
+        );
+      }
+      if (updated.active !== currentUser.active) {
+        changes.push(updated.active ? "Conta reativada" : "Conta desativada");
+      }
+      if (updated.cnhStatus !== currentUser.cnhStatus) {
+        changes.push(
+          `CNH: ${cnhLabel(currentUser.cnhStatus)} → ${cnhLabel(updated.cnhStatus)}`,
+        );
+      }
+      if (data.password) {
+        changes.push("Senha redefinida (troca obrigatória no próximo acesso)");
+      }
+
+      if (changes.length > 0) {
+        // A acao nomeia a mudanca mais sensivel; o detalhe lista todas.
+        const action =
+          updated.role.id !== currentUser.role.id
+            ? "CHANGE_ROLE"
+            : data.password
+              ? "RESET_PASSWORD"
+              : updated.active !== currentUser.active
+                ? updated.active
+                  ? "REACTIVATE_USER"
+                  : "DEACTIVATE_USER"
+                : "UPDATE_USER";
+
+        await recordAudit(tx, {
+          userId: actor.id,
+          action,
+          entity: "User",
+          entityId: id,
+          detail: changes.join(" · "),
+        });
+      }
+
+      return updated;
     });
     publishUsersUpdate(user.id);
     return user;
   },
 
-  async reviewCnh(id: string, cnhStatus: "PENDING" | "APPROVED" | "REJECTED") {
-    const user = await prisma.user.update({
-      where: { id },
-      data: {
-        cnhStatus,
-        cnhReviewedAt: new Date(),
-      },
-      select: userSelect,
+  async reviewCnh(id: string, cnhStatus: CnhStatusValue, actor: AccessTokenPayload) {
+    const currentUser = await this.get(id);
+    const user = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: {
+          cnhStatus,
+          cnhReviewedAt: new Date(),
+        },
+        select: userSelect,
+      });
+      await recordAudit(tx, {
+        userId: actor.id,
+        action: "REVIEW_CNH",
+        entity: "User",
+        entityId: id,
+        detail: `CNH: ${cnhLabel(currentUser.cnhStatus)} → ${cnhLabel(cnhStatus)}`,
+      });
+      return updated;
     });
     publishUsersUpdate(user.id);
     return user;
   },
 
-  async delete(id: string) {
+  async delete(id: string, actor: AccessTokenPayload) {
     const currentUser = await this.get(id);
     if (
       currentUser.email.toLowerCase() === SUPREME_OWNER_EMAIL &&
@@ -179,10 +271,22 @@ export const usersService = {
       throw new HttpError(403, "A conta do dono não pode ser excluída.");
     }
 
-    const user = await prisma.user.update({
-      where: { id },
-      data: { active: false },
-      select: userSelect,
+    const user = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: { active: false },
+        select: userSelect,
+      });
+      if (currentUser.active) {
+        await recordAudit(tx, {
+          userId: actor.id,
+          action: "DEACTIVATE_USER",
+          entity: "User",
+          entityId: id,
+          detail: `Conta desativada · Perfil: ${currentUser.role.name}`,
+        });
+      }
+      return updated;
     });
     publishUsersUpdate(user.id);
     return user;

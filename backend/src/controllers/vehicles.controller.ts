@@ -18,16 +18,16 @@ export const vehiclesController = {
   },
 
   async create(req: Request, res: Response) {
-    const vehicle = await vehiclesService.create(req.body);
+    const vehicle = await vehiclesService.create(req.body, requireUser(req));
     res.status(201).json(vehicle);
   },
 
   async update(req: Request, res: Response) {
-    res.json(await vehiclesService.update(String(req.params.id), req.body));
+    res.json(await vehiclesService.update(String(req.params.id), req.body, requireUser(req)));
   },
 
   async delete(req: Request, res: Response) {
-    res.json(await vehiclesService.delete(String(req.params.id)));
+    res.json(await vehiclesService.delete(String(req.params.id), requireUser(req)));
   },
 
   async resetMileage(req: Request, res: Response) {

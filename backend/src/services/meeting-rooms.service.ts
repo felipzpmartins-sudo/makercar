@@ -6,6 +6,13 @@ import {
 
 import { prisma } from "../database/prisma.js";
 import { HttpError } from "../utils/http-error.js";
+import type { AccessTokenPayload } from "../utils/tokens.js";
+import {
+  describeChanges,
+  formatStatus,
+  formatYesNo,
+  recordAudit,
+} from "./audit-logs.service.js";
 import { publishRoomsUpdate } from "./realtime.service.js";
 
 /*
@@ -139,27 +146,37 @@ export const meetingRoomsService = {
     closing_time?: string;
     sort_order?: number;
     active?: boolean;
-  }) {
+  }, actor: AccessTokenPayload) {
     assertOpeningWindow(data.opening_time, data.closing_time);
 
-    const room = await prisma.meetingRoom.create({
-      data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        imageUrl: data.image_url,
-        heroImageUrl: data.hero_image_url,
-        status: data.status ?? MeetingRoomStatus.AVAILABLE,
-        location: data.location,
-        capacity: data.capacity ?? 6,
-        amenities: data.amenities ?? undefined,
-        notes: data.notes,
-        usageRules: data.usage_rules,
-        openingTime: data.opening_time ?? "07:00",
-        closingTime: data.closing_time ?? "19:00",
-        sortOrder: data.sort_order ?? 0,
-        active: data.active ?? true,
-      },
+    const room = await prisma.$transaction(async (tx) => {
+      const created = await tx.meetingRoom.create({
+        data: {
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          imageUrl: data.image_url,
+          heroImageUrl: data.hero_image_url,
+          status: data.status ?? MeetingRoomStatus.AVAILABLE,
+          location: data.location,
+          capacity: data.capacity ?? 6,
+          amenities: data.amenities ?? undefined,
+          notes: data.notes,
+          usageRules: data.usage_rules,
+          openingTime: data.opening_time ?? "07:00",
+          closingTime: data.closing_time ?? "19:00",
+          sortOrder: data.sort_order ?? 0,
+          active: data.active ?? true,
+        },
+      });
+      await recordAudit(tx, {
+        userId: actor.id,
+        action: "CREATE_ROOM",
+        entity: "MeetingRoom",
+        entityId: created.id,
+        detail: `Capacidade: ${created.capacity} · Horário: ${created.openingTime} às ${created.closingTime}`,
+      });
+      return created;
     });
 
     publishRoomsUpdate({ entity: "room", id: room.id });
@@ -185,6 +202,7 @@ export const meetingRoomsService = {
       sort_order: number;
       active: boolean;
     }>,
+    actor: AccessTokenPayload,
   ) {
     const current = await meetingRoomsService.get(id);
     assertOpeningWindow(
@@ -192,25 +210,67 @@ export const meetingRoomsService = {
       data.closing_time ?? current.closingTime,
     );
 
-    const room = await prisma.meetingRoom.update({
-      where: { id },
-      data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        imageUrl: data.image_url,
-        heroImageUrl: data.hero_image_url,
-        status: data.status,
-        location: data.location,
-        capacity: data.capacity,
-        amenities: data.amenities ?? undefined,
-        notes: data.notes,
-        usageRules: data.usage_rules,
-        openingTime: data.opening_time,
-        closingTime: data.closing_time,
-        sortOrder: data.sort_order,
-        active: data.active,
-      },
+    const before = await prisma.meetingRoom.findUniqueOrThrow({ where: { id } });
+    const room = await prisma.$transaction(async (tx) => {
+      const updated = await tx.meetingRoom.update({
+        where: { id },
+        data: {
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          imageUrl: data.image_url,
+          heroImageUrl: data.hero_image_url,
+          status: data.status,
+          location: data.location,
+          capacity: data.capacity,
+          amenities: data.amenities ?? undefined,
+          notes: data.notes,
+          usageRules: data.usage_rules,
+          openingTime: data.opening_time,
+          closingTime: data.closing_time,
+          sortOrder: data.sort_order,
+          active: data.active,
+        },
+      });
+
+      const changes = describeChanges(
+        before as unknown as Record<string, unknown>,
+        updated as unknown as Record<string, unknown>,
+        [
+          { key: "status", label: "Status", format: formatStatus },
+          { key: "name", label: "Nome" },
+          { key: "location", label: "Local" },
+          { key: "capacity", label: "Capacidade" },
+          { key: "openingTime", label: "Abre às" },
+          { key: "closingTime", label: "Fecha às" },
+          { key: "active", label: "Ativa", format: formatYesNo },
+          { key: "slug", label: "Endereço da página" },
+          { key: "sortOrder", label: "Ordem" },
+          { key: "amenities", label: "Recursos", summary: "Recursos alterados" },
+          { key: "description", label: "Descrição", summary: "Descrição alterada" },
+          { key: "notes", label: "Observações", summary: "Observações alteradas" },
+          { key: "usageRules", label: "Regras", summary: "Regras de uso alteradas" },
+          { key: "imageUrl", label: "Foto", summary: "Foto alterada" },
+          { key: "heroImageUrl", label: "Foto de destaque", summary: "Foto de destaque alterada" },
+        ],
+      );
+      if (changes.length > 0) {
+        await recordAudit(tx, {
+          userId: actor.id,
+          action:
+            updated.active !== before.active
+              ? updated.active
+                ? "REACTIVATE_ROOM"
+                : "DEACTIVATE_ROOM"
+              : updated.status !== before.status
+                ? "CHANGE_ROOM_STATUS"
+                : "UPDATE_ROOM",
+          entity: "MeetingRoom",
+          entityId: id,
+          detail: changes.join(" · "),
+        });
+      }
+      return updated;
     });
 
     publishRoomsUpdate({ entity: "room", id });

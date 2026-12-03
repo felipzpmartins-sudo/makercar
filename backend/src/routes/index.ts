@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { auditLogsRoutes } from "./audit-logs.routes.js";
 import { authRoutes } from "./auth.routes.js";
 import { checklistsRoutes } from "./checklists.routes.js";
 import { dashboardRoutes } from "./dashboard.routes.js";
@@ -21,6 +22,7 @@ routes.get("/health", (_req, res) => {
 });
 
 routes.use("/auth", authRoutes);
+routes.use("/audit-logs", auditLogsRoutes);
 routes.use("/users", usersRoutes);
 routes.use("/roles", rolesRoutes);
 routes.use("/departments", departmentsRoutes);

@@ -51,7 +51,8 @@ export type Permission =
   | "rooms:reserve"
   | "rooms:manage"
   | "room-reservations:read-all"
-  | "room-reservations:cancel-all";
+  | "room-reservations:cancel-all"
+  | "audit:read";
 
 export const SUPREME_OWNER_EMAIL = env.SUPREME_OWNER_EMAIL;
 export const SUPREME_OWNER_ROLE_NAME = "Imperador Supremo";
@@ -83,6 +84,8 @@ export const rolePermissions: Record<RoleName, Permission[]> = {
     "rooms:manage",
     "room-reservations:read-all",
     "room-reservations:cancel-all",
+    // Auditoria: exclusiva do dono. O service confere isSupremeOwner() de novo.
+    "audit:read",
   ],
   CEO: [
     "users:read",

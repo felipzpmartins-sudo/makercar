@@ -6,6 +6,13 @@ import {
 
 import { prisma } from "../database/prisma.js";
 import { HttpError } from "../utils/http-error.js";
+import type { AccessTokenPayload } from "../utils/tokens.js";
+import {
+  describeChanges,
+  formatStatus,
+  formatYesNo,
+  recordAudit,
+} from "./audit-logs.service.js";
 import { publishEquipmentUpdate } from "./realtime.service.js";
 
 /*
@@ -166,29 +173,39 @@ export const equipmentService = {
     specs?: Array<{ label: string; value: string }>;
     sort_order?: number;
     active?: boolean;
-  }) {
+  }, actor: AccessTokenPayload) {
     const category = await prisma.equipmentCategory.findUnique({
       where: { id: data.category_id },
     });
     if (!category) throw new HttpError(404, "Categoria não encontrada.");
 
-    const equipment = await prisma.equipment.create({
-      data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        categoryId: data.category_id,
-        imageUrl: data.image_url,
-        heroImageUrl: data.hero_image_url,
-        status: data.status ?? EquipmentStatus.AVAILABLE,
-        location: data.location,
-        notes: data.notes,
-        usageRules: data.usage_rules,
-        specs: data.specs ?? undefined,
-        sortOrder: data.sort_order ?? 0,
-        active: data.active ?? true,
-      },
-      include: { category: { select: categorySelect } },
+    const equipment = await prisma.$transaction(async (tx) => {
+      const created = await tx.equipment.create({
+        data: {
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          categoryId: data.category_id,
+          imageUrl: data.image_url,
+          heroImageUrl: data.hero_image_url,
+          status: data.status ?? EquipmentStatus.AVAILABLE,
+          location: data.location,
+          notes: data.notes,
+          usageRules: data.usage_rules,
+          specs: data.specs ?? undefined,
+          sortOrder: data.sort_order ?? 0,
+          active: data.active ?? true,
+        },
+        include: { category: { select: categorySelect } },
+      });
+      await recordAudit(tx, {
+        userId: actor.id,
+        action: "CREATE_EQUIPMENT",
+        entity: "Equipment",
+        entityId: created.id,
+        detail: `Categoria: ${category.name} · Status: ${formatStatus(created.status)}`,
+      });
+      return created;
     });
 
     publishEquipmentUpdate({ entity: "equipment", id: equipment.id });
@@ -212,8 +229,13 @@ export const equipmentService = {
       sort_order: number;
       active: boolean;
     }>,
+    actor: AccessTokenPayload,
   ) {
-    await equipmentService.get(id);
+    const before = await prisma.equipment.findUnique({
+      where: { id },
+      include: { category: { select: { name: true } } },
+    });
+    if (!before) throw new HttpError(404, "Equipamento não encontrado.");
 
     if (data.category_id) {
       const category = await prisma.equipmentCategory.findUnique({
@@ -222,24 +244,63 @@ export const equipmentService = {
       if (!category) throw new HttpError(404, "Categoria não encontrada.");
     }
 
-    const equipment = await prisma.equipment.update({
-      where: { id },
-      data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        categoryId: data.category_id,
-        imageUrl: data.image_url,
-        heroImageUrl: data.hero_image_url,
-        status: data.status,
-        location: data.location,
-        notes: data.notes,
-        usageRules: data.usage_rules,
-        specs: data.specs ?? undefined,
-        sortOrder: data.sort_order,
-        active: data.active,
-      },
-      include: { category: { select: categorySelect } },
+    const equipment = await prisma.$transaction(async (tx) => {
+      const updated = await tx.equipment.update({
+        where: { id },
+        data: {
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          categoryId: data.category_id,
+          imageUrl: data.image_url,
+          heroImageUrl: data.hero_image_url,
+          status: data.status,
+          location: data.location,
+          notes: data.notes,
+          usageRules: data.usage_rules,
+          specs: data.specs ?? undefined,
+          sortOrder: data.sort_order,
+          active: data.active,
+        },
+        include: { category: { select: categorySelect } },
+      });
+
+      const changes = describeChanges(
+        { ...before, category: before.category.name } as Record<string, unknown>,
+        { ...updated, category: updated.category.name } as Record<string, unknown>,
+        [
+          { key: "status", label: "Status", format: formatStatus },
+          { key: "name", label: "Nome" },
+          { key: "category", label: "Categoria" },
+          { key: "location", label: "Local" },
+          { key: "active", label: "Ativo", format: formatYesNo },
+          { key: "slug", label: "Endereço da página" },
+          { key: "sortOrder", label: "Ordem" },
+          { key: "description", label: "Descrição", summary: "Descrição alterada" },
+          { key: "notes", label: "Observações", summary: "Observações alteradas" },
+          { key: "usageRules", label: "Regras", summary: "Regras de uso alteradas" },
+          { key: "specs", label: "Ficha técnica", summary: "Ficha técnica alterada" },
+          { key: "imageUrl", label: "Foto", summary: "Foto alterada" },
+          { key: "heroImageUrl", label: "Foto de destaque", summary: "Foto de destaque alterada" },
+        ],
+      );
+      if (changes.length > 0) {
+        await recordAudit(tx, {
+          userId: actor.id,
+          action:
+            updated.active !== before.active
+              ? updated.active
+                ? "REACTIVATE_EQUIPMENT"
+                : "DEACTIVATE_EQUIPMENT"
+              : updated.status !== before.status
+                ? "CHANGE_EQUIPMENT_STATUS"
+                : "UPDATE_EQUIPMENT",
+          entity: "Equipment",
+          entityId: id,
+          detail: changes.join(" · "),
+        });
+      }
+      return updated;
     });
 
     publishEquipmentUpdate({ entity: "equipment", id });
@@ -252,16 +313,25 @@ export const equipmentService = {
     description?: string;
     icon?: string;
     sort_order?: number;
-  }) {
-    const category = await prisma.equipmentCategory.create({
-      data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        icon: data.icon,
-        sortOrder: data.sort_order ?? 0,
-      },
-      select: categorySelect,
+  }, actor: AccessTokenPayload) {
+    const category = await prisma.$transaction(async (tx) => {
+      const created = await tx.equipmentCategory.create({
+        data: {
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          icon: data.icon,
+          sortOrder: data.sort_order ?? 0,
+        },
+        select: categorySelect,
+      });
+      await recordAudit(tx, {
+        userId: actor.id,
+        action: "CREATE_EQUIPMENT_CATEGORY",
+        entity: "EquipmentCategory",
+        entityId: created.id,
+      });
+      return created;
     });
 
     publishEquipmentUpdate({ entity: "equipment", id: category.id });

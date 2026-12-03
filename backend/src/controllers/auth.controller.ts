@@ -2,15 +2,16 @@ import type { Request, Response } from "express";
 
 import { authService } from "../services/auth.service.js";
 import { HttpError } from "../utils/http-error.js";
+import { getClientInfo } from "../utils/request-context.js";
 
 export const authController = {
   async register(req: Request, res: Response) {
-    const result = await authService.register(req.body);
+    const result = await authService.register(req.body, getClientInfo(req));
     res.status(201).json(result);
   },
 
   async login(req: Request, res: Response) {
-    const result = await authService.login(req.body.email, req.body.password);
+    const result = await authService.login(req.body.email, req.body.password, getClientInfo(req));
     res.json(result);
   },
 

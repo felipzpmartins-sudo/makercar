@@ -210,11 +210,14 @@ model AuditLog {
   action    String
   entity    String
   entityId  String?  @map("entity_id")
+  /// O que mudou, em texto legivel ("Perfil: Colaborador -> Administrador").
+  detail    String?
   createdAt DateTime @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id])
 
   @@index([entity, entityId])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
