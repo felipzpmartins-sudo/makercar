@@ -25,6 +25,7 @@ import {
   type CnhPreviewTarget,
 } from "@/components/CnhPreviewDialog";
 import { AuditLogPanel } from "@/components/AuditLogPanel";
+import { WhatsappPanel } from "@/components/WhatsappPanel";
 import { EmptyState, TableSkeleton } from "@/components/LoadingStates";
 import { ReservationDatePicker } from "@/components/ReservationDatePicker";
 import { Button } from "@/components/ui/button";
@@ -129,7 +130,8 @@ export type AdminSection =
   | "historicoVeiculos"
   | "historicoGeral"
   | "historicoExcluidas"
-  | "auditoria";
+  | "auditoria"
+  | "whatsapp";
 
 const reservationStatuses: Array<ReservationStatus | "Todos"> = [
   "Todos",
@@ -823,6 +825,9 @@ export function AdminPanel({
         ) : null}
 
         {activeSection === "auditoria" && canViewAudit ? <AuditLogPanel /> : null}
+
+        {/* WhatsApp do bot: mesmo criterio da Auditoria (so o Imperador Supremo). */}
+        {activeSection === "whatsapp" && canViewAudit ? <WhatsappPanel /> : null}
       </section>
       <Dialog
         open={Boolean(scheduleReservation)}

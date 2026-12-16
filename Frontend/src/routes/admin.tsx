@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileClock,
   LogOut,
+  MessageCircle,
   ShieldCheck,
   Trash2,
   UserCircle,
@@ -287,6 +288,12 @@ function AdminRoute() {
             label: "Auditoria",
             description: "Quem fez o quê",
             icon: <FileClock />,
+          },
+          {
+            id: "whatsapp",
+            label: "WhatsApp",
+            description: "Bot de avisos",
+            icon: <MessageCircle />,
           },
         ]
       : []),

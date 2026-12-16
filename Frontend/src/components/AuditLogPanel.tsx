@@ -36,6 +36,7 @@ const entityLabels: Record<string, string> = {
   EquipmentCategory: "Equipamentos · categoria",
   MeetingRoomReservation: "Salas · reserva",
   MeetingRoom: "Salas · cadastro",
+  Whatsapp: "WhatsApp do bot",
 };
 
 /** Logins ficam ocultos por padrao: sao muitos e escondem o resto. */
@@ -88,6 +89,10 @@ const actionLabels: Record<string, { label: string; tone: Tone }> = {
   CHANGE_ROOM_STATUS: { label: "Mudou status", tone: "warning" },
   DEACTIVATE_ROOM: { label: "Desativou sala", tone: "danger" },
   REACTIVATE_ROOM: { label: "Reativou sala", tone: "success" },
+  CONNECT: { label: "Conectou WhatsApp", tone: "success" },
+  DISCONNECT: { label: "Desconectou WhatsApp", tone: "danger" },
+  SEND_TEST: { label: "Enviou teste", tone: "info" },
+  UPDATE_SETTINGS: { label: "Mudou configurações", tone: "warning" },
 };
 
 function actionInfo(action: string) {
