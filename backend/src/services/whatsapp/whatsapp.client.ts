@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import makeWASocket, {
@@ -13,6 +13,7 @@ import makeWASocket, {
 import QRCode from "qrcode";
 
 import { env } from "../../config/env.js";
+import { removeSessionDir } from "./whatsapp-session.js";
 
 /*
  * Conexao do bot com o WhatsApp corporativo do Imperador Supremo (Baileys).
@@ -65,7 +66,7 @@ function statusCodeOf(error: unknown): number | undefined {
 }
 
 async function wipeSession() {
-  await rm(env.WHATSAPP_AUTH_DIR, { recursive: true, force: true });
+  await removeSessionDir(env.WHATSAPP_AUTH_DIR);
 }
 
 function resetToDisconnected(message: string | null) {
