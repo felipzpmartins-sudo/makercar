@@ -81,3 +81,15 @@ export function validateSettings(settings: PacingSettings): string | null {
   }
   return null;
 }
+
+/**
+ * Quanto tempo o bot fica "digitando..." antes de enviar: o valor configurado
+ * com variacao de ate 15% para menos ou para mais. Zero desliga.
+ */
+export function typingDurationMs(
+  typingSeconds: number,
+  random: () => number = Math.random,
+): number {
+  if (typingSeconds <= 0) return 0;
+  return Math.round(typingSeconds * (0.85 + random() * 0.3) * 1000);
+}

@@ -6,6 +6,7 @@ import {
   normalizeBrazilPhone,
   randomDelayMs,
   stripEmoji,
+  typingDurationMs,
   validateSettings,
 } from "./whatsapp-utils.js";
 
@@ -111,5 +112,20 @@ describe("validateSettings", () => {
       validateSettings({ ...ok, quietStartHour: 7 }),
       "O início e o fim do silêncio precisam ser diferentes.",
     );
+  });
+});
+
+describe("typingDurationMs", () => {
+  it("usa o tempo configurado quando o sorteio cai no meio", () => {
+    assert.equal(typingDurationMs(60, () => 0.5), 60000);
+  });
+
+  it("varia até 15% para menos e para mais", () => {
+    assert.equal(typingDurationMs(60, () => 0), 51000);
+    assert.equal(typingDurationMs(60, () => 1), 69000);
+  });
+
+  it("zero desliga a digitação", () => {
+    assert.equal(typingDurationMs(0, () => 0.5), 0);
   });
 });

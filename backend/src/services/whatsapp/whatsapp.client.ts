@@ -171,6 +171,23 @@ async function openSocket() {
   }
 }
 
+// O WhatsApp apaga o "digitando..." do outro lado em poucos segundos, entao o
+// aviso e renovado a cada 8 s ate completar o tempo pedido.
+const TYPING_REFRESH_MS = 8000;
+
+async function showTyping(sock: WASocket, jid: string, typingMs: number) {
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  await sock.presenceSubscribe(jid).catch(() => undefined);
+  await sock.sendPresenceUpdate("available").catch(() => undefined);
+  const endsAt = Date.now() + typingMs;
+  while (Date.now() < endsAt) {
+    if (socket !== sock) throw new Error("WhatsApp desconectado durante a digitação.");
+    await sock.sendPresenceUpdate("composing", jid).catch(() => undefined);
+    await wait(Math.min(TYPING_REFRESH_MS, endsAt - Date.now()));
+  }
+  await sock.sendPresenceUpdate("paused", jid).catch(() => undefined);
+}
+
 export const whatsappClient = {
   getStatus(): WhatsappStatus {
     return { state, qrDataUrl, phone, lastError };
@@ -209,12 +226,19 @@ export const whatsappClient = {
     if (existsSync(credsFile())) await this.connect();
   },
 
-  /** Envia texto para "55DDDNUMERO". Lanca erro legivel se nao der. */
-  async sendText(phoneNumber: string, text: string) {
+  /**
+   * Envia texto para "55DDDNUMERO". Antes, mostra "digitando..." por typingMs
+   * (0 pula). Lanca erro legivel se nao der.
+   */
+  async sendText(phoneNumber: string, text: string, typingMs = 0) {
     const sock = socket;
     if (!sock || state !== "connected") throw new Error("WhatsApp desconectado.");
     const [result] = (await sock.onWhatsApp(phoneNumber)) ?? [];
     if (!result?.exists) throw new Error("Número não tem WhatsApp.");
+
+    if (typingMs > 0) await showTyping(sock, result.jid, typingMs);
     await sock.sendMessage(result.jid, { text });
+    // Volta a "offline" para o celular corporativo seguir recebendo notificacoes.
+    await sock.sendPresenceUpdate("unavailable").catch(() => undefined);
   },
 };

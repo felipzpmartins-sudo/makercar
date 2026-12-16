@@ -485,6 +485,8 @@ model WhatsappSettings {
   /// Horas cheias em America/Sao_Paulo.
   quietStartHour  Int      @default(22) @map("quiet_start_hour")
   quietEndHour    Int      @default(7) @map("quiet_end_hour")
+  /// Segundos mostrando "digitando..." antes de cada mensagem (0 desliga).
+  typingSeconds   Int      @default(60) @map("typing_seconds")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("whatsapp_settings")

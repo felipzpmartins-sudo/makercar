@@ -11,6 +11,7 @@ import {
   normalizeBrazilPhone,
   randomDelayMs,
   stripEmoji,
+  typingDurationMs,
   validateSettings,
 } from "./whatsapp-utils.js";
 
@@ -34,6 +35,7 @@ export interface WhatsappSettingsInput {
   maxDelaySeconds?: number;
   quietStartHour?: number;
   quietEndHour?: number;
+  typingSeconds?: number;
 }
 
 function assertOwner(user: AccessTokenPayload) {
@@ -103,7 +105,7 @@ async function sendNextMessage() {
   const text = settings.useEmoji ? message.body : stripEmoji(message.body);
   const attempts = message.attempts + 1;
   try {
-    await whatsappClient.sendText(message.phone, text);
+    await whatsappClient.sendText(message.phone, text, typingDurationMs(settings.typingSeconds));
     await prisma.whatsappMessage.update({
       where: { id: message.id },
       data: { status: WhatsappMessageStatus.SENT, attempts, sentAt: new Date(), lastError: null },
@@ -221,6 +223,7 @@ export const whatsappService = {
       maxDelaySeconds: input.maxDelaySeconds ?? current.maxDelaySeconds,
       quietStartHour: input.quietStartHour ?? current.quietStartHour,
       quietEndHour: input.quietEndHour ?? current.quietEndHour,
+      typingSeconds: input.typingSeconds ?? current.typingSeconds,
     };
     const problem = validateSettings(next);
     if (problem) throw new HttpError(400, problem);
@@ -236,7 +239,7 @@ export const whatsappService = {
       detail:
         `Emoji ${next.useEmoji ? "ligado" : "desligado"}; envio ${next.paused ? "pausado" : "ativo"}; ` +
         `pausa ${next.minDelaySeconds}-${next.maxDelaySeconds}s; ` +
-        `silêncio ${next.quietStartHour}h-${next.quietEndHour}h`,
+        `silêncio ${next.quietStartHour}h-${next.quietEndHour}h; digitando ${next.typingSeconds}s`,
     });
     return updated;
   },

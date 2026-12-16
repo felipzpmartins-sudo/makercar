@@ -252,7 +252,7 @@ export function WhatsappPanel() {
                 Pausar envios
               </label>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1">
                 <Label>Pausa entre mensagens (segundos)</Label>
                 <div className="flex items-center gap-2 text-sm">
@@ -271,10 +271,18 @@ export function WhatsappPanel() {
                   h
                 </div>
               </div>
+              <div className="space-y-1">
+                <Label>Tempo “digitando…” antes de enviar</Label>
+                <div className="flex items-center gap-2 text-sm">
+                  <Input type="number" min={0} max={120} className="w-24" value={settings.typingSeconds} onChange={updateNumber("typingSeconds")} />
+                  segundos
+                </div>
+              </div>
             </div>
             <p className="text-xs text-muted-foreground">
               Sem emoji, todo emoji é tirado das mensagens na hora do envio. No silêncio, os avisos
-              automáticos esperam; o teste sai mesmo assim.
+              automáticos esperam; o teste sai mesmo assim. O “digitando…” varia uns 15% para mais
+              ou para menos, para parecer natural; 0 desliga.
             </p>
             <Button type="submit" disabled={busy !== null}>
               {busy === "settings" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

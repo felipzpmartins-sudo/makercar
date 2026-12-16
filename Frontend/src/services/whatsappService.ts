@@ -19,6 +19,8 @@ export interface WhatsappSettings {
   maxDelaySeconds: number;
   quietStartHour: number;
   quietEndHour: number;
+  /** Segundos mostrando "digitando..." antes de cada mensagem (0 desliga). */
+  typingSeconds: number;
 }
 
 export interface WhatsappMessage {

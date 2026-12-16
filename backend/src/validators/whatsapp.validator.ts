@@ -14,4 +14,6 @@ export const updateWhatsappSettingsSchema = z.object({
   maxDelaySeconds: z.number().int().min(5).max(3600).optional(),
   quietStartHour: z.number().int().min(0).max(23).optional(),
   quietEndHour: z.number().int().min(0).max(23).optional(),
+  // 0 desliga o "digitando..."; ate 2 minutos.
+  typingSeconds: z.number().int().min(0).max(120).optional(),
 });
