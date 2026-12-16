@@ -2,7 +2,8 @@
  * Textos que o bot envia. O dono edita no painel; texto vazio volta ao padrao
  * daqui (por isso os padroes ficam no codigo e nao na migration).
  *
- * Campos: {nome} {bot} {veiculo} {placa} {retirada} {devolucao} {motivo} {link}
+ * Campos: {nome} (primeiro nome) {nome_completo} {bot} {veiculo} {placa}
+ *         {retirada} {devolucao} {motivo} {link}
  */
 
 export type TemplateKey = "pickup" | "return" | "approval";
@@ -28,7 +29,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, string> = {
     "Oi, Juliana! Aqui é o {bot}, o bot do MakerCar 🚗",
     "",
     "Tem reserva de carro esperando sua aprovação:",
-    "👤 {nome}",
+    "👤 {nome_completo}",
     "🚙 {veiculo} ({placa})",
     "📅 {retirada} até {devolucao}",
     "📝 {motivo}",

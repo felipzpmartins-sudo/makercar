@@ -17,6 +17,7 @@ import { syncVehicleReservationStatus } from "./fleet-status.service.js";
 import { uploadReservationPhoto } from "./photo-storage.service.js";
 import { publishFleetUpdate } from "./realtime.service.js";
 import { notifyHrOfPendingReservation } from "./email.service.js";
+import { notifyApproverOfNewReservation } from "./whatsapp/whatsapp-notices.js";
 
 const userSelect = {
   id: true,
@@ -329,6 +330,7 @@ export const reservationsService = {
 
     publishFleetUpdate({ entity: "reservation", id: created.id });
     void notifyHrOfPendingReservation(created);
+    void notifyApproverOfNewReservation(created.id);
     return created;
   },
 

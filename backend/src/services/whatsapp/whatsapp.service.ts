@@ -5,6 +5,7 @@ import { HttpError } from "../../utils/http-error.js";
 import { isSupremeOwner } from "../../utils/permissions.js";
 import type { AccessTokenPayload } from "../../utils/tokens.js";
 import { recordAudit } from "../audit-logs.service.js";
+import { DEFAULT_TEMPLATES, type TemplateKey } from "./whatsapp-templates.js";
 import { whatsappClient } from "./whatsapp.client.js";
 import {
   isQuietHour,
@@ -36,6 +37,11 @@ export interface WhatsappSettingsInput {
   quietStartHour?: number;
   quietEndHour?: number;
   typingSeconds?: number;
+  botName?: string;
+  approverPhone?: string;
+  pickupTemplate?: string;
+  returnTemplate?: string;
+  approvalTemplate?: string;
 }
 
 function assertOwner(user: AccessTokenPayload) {
@@ -44,12 +50,22 @@ function assertOwner(user: AccessTokenPayload) {
   }
 }
 
-function getSettingsRow() {
+export function getWhatsappSettingsRow() {
   return prisma.whatsappSettings.upsert({
     where: { id: SETTINGS_ID },
     update: {},
     create: { id: SETTINGS_ID },
   });
+}
+
+/**
+ * Texto vindo do painel: ausente mantem o salvo; vazio ou igual ao padrao vira
+ * null (= usa o padrao do codigo, que pode melhorar em versoes futuras).
+ */
+function templateOrDefault(input: string | undefined, current: string | null, key: TemplateKey) {
+  if (input === undefined) return current;
+  const text = input.replace(/\r\n/g, "\n").trim();
+  return !text || text === DEFAULT_TEMPLATES[key] ? null : text;
 }
 
 /** Inicio do dia de hoje em Brasilia, para as contagens do painel. */
@@ -89,7 +105,7 @@ async function sendNextMessage() {
   if (whatsappClient.getStatus().state !== "connected") return;
   if (Date.now() < nextAllowedAt) return;
 
-  const settings = await getSettingsRow();
+  const settings = await getWhatsappSettingsRow();
   if (settings.paused) return;
 
   const quiet = isQuietHour(new Date(), settings.quietStartHour, settings.quietEndHour);
@@ -210,12 +226,12 @@ export const whatsappService = {
 
   async getSettings(user: AccessTokenPayload) {
     assertOwner(user);
-    return getSettingsRow();
+    return { ...(await getWhatsappSettingsRow()), defaultTemplates: DEFAULT_TEMPLATES };
   },
 
   async updateSettings(user: AccessTokenPayload, input: WhatsappSettingsInput) {
     assertOwner(user);
-    const current = await getSettingsRow();
+    const current = await getWhatsappSettingsRow();
     const next = {
       useEmoji: input.useEmoji ?? current.useEmoji,
       paused: input.paused ?? current.paused,
@@ -224,7 +240,20 @@ export const whatsappService = {
       quietStartHour: input.quietStartHour ?? current.quietStartHour,
       quietEndHour: input.quietEndHour ?? current.quietEndHour,
       typingSeconds: input.typingSeconds ?? current.typingSeconds,
+      botName: input.botName?.trim() || current.botName,
+      approverPhone:
+        input.approverPhone === undefined
+          ? current.approverPhone
+          : input.approverPhone.trim()
+            ? normalizeBrazilPhone(input.approverPhone)
+            : null,
+      pickupTemplate: templateOrDefault(input.pickupTemplate, current.pickupTemplate, "pickup"),
+      returnTemplate: templateOrDefault(input.returnTemplate, current.returnTemplate, "return"),
+      approvalTemplate: templateOrDefault(input.approvalTemplate, current.approvalTemplate, "approval"),
     };
+    if (input.approverPhone?.trim() && !next.approverPhone) {
+      throw new HttpError(400, "WhatsApp de quem aprova inválido. Use DDD + número.");
+    }
     const problem = validateSettings(next);
     if (problem) throw new HttpError(400, problem);
 
@@ -241,6 +270,6 @@ export const whatsappService = {
         `pausa ${next.minDelaySeconds}-${next.maxDelaySeconds}s; ` +
         `silêncio ${next.quietStartHour}h-${next.quietEndHour}h; digitando ${next.typingSeconds}s`,
     });
-    return updated;
+    return { ...updated, defaultTemplates: DEFAULT_TEMPLATES };
   },
 };
