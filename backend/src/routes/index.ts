@@ -14,6 +14,7 @@ import { reservationsRoutes } from "./reservations.routes.js";
 import { rolesRoutes } from "./roles.routes.js";
 import { usersRoutes } from "./users.routes.js";
 import { vehiclesRoutes } from "./vehicles.routes.js";
+import { whatsappRoutes } from "./whatsapp.routes.js";
 
 export const routes = Router();
 
@@ -35,3 +36,4 @@ routes.use("/equipment", equipmentRoutes);
 routes.use("/equipment-reservations", equipmentReservationsRoutes);
 routes.use("/rooms", meetingRoomsRoutes);
 routes.use("/room-reservations", meetingRoomReservationsRoutes);
+routes.use("/whatsapp", whatsappRoutes);
