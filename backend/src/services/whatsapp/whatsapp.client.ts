@@ -129,10 +129,12 @@ async function openSocket() {
         lastError = null;
         reconnectAttempts = 0;
         phone = sock.user?.id ? sock.user.id.split(":")[0].split("@")[0] : null;
+        console.log("[whatsapp] conectado");
       }
 
       if (update.connection === "close") {
         const code = statusCodeOf(update.lastDisconnect?.error);
+        console.log(`[whatsapp] conexão fechada (código ${code ?? "?"})`);
         // creds.me so existe depois que o celular leu o QR.
         const wasPaired = Boolean(auth.creds.me);
 
