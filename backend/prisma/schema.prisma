@@ -67,6 +67,7 @@ model User {
   roomReservations              MeetingRoomReservation[]     @relation("MeetingRoomReservationRequester")
   cancelledRoomReservations     MeetingRoomReservation[]     @relation("MeetingRoomReservationCanceller")
   roomReservationLogs           MeetingRoomReservationLog[]
+  whatsappMessages              WhatsappMessage[]
 
   @@map("users")
 }
@@ -438,4 +439,53 @@ model MeetingRoomReservationLog {
 
   @@index([reservationId])
   @@map("meeting_room_reservation_logs")
+}
+
+// ============================================================================
+// Bot de WhatsApp
+//
+// Fila de mensagens enviadas pelo numero corporativo do Imperador Supremo e as
+// configuracoes do bot (uma linha so). O envio e feito por um laco unico no
+// backend, com pausa aleatoria entre mensagens e horario de silencio.
+// ============================================================================
+
+enum WhatsappMessageStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model WhatsappMessage {
+  id               String                @id @default(uuid()) @db.Uuid
+  /// "55" + DDD + numero, so digitos.
+  phone            String
+  body             String
+  status           WhatsappMessageStatus @default(QUEUED)
+  attempts         Int                   @default(0)
+  lastError        String?               @map("last_error")
+  /// Envio de teste do dono: sai mesmo no horario de silencio.
+  ignoreQuietHours Boolean               @default(false) @map("ignore_quiet_hours")
+  requestedById    String?               @map("requested_by_id") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at")
+  sentAt           DateTime?             @map("sent_at")
+
+  requestedBy User? @relation(fields: [requestedById], references: [id])
+
+  @@index([status, createdAt])
+  @@map("whatsapp_messages")
+}
+
+model WhatsappSettings {
+  /// Sempre 1: a tabela guarda uma linha so.
+  id              Int      @id @default(1)
+  useEmoji        Boolean  @default(true) @map("use_emoji")
+  paused          Boolean  @default(false)
+  minDelaySeconds Int      @default(20) @map("min_delay_seconds")
+  maxDelaySeconds Int      @default(40) @map("max_delay_seconds")
+  /// Horas cheias em America/Sao_Paulo.
+  quietStartHour  Int      @default(22) @map("quiet_start_hour")
+  quietEndHour    Int      @default(7) @map("quiet_end_hour")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("whatsapp_settings")
 }
