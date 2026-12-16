@@ -1,0 +1,61 @@
+/*
+ * Funcoes puras do bot de WhatsApp: normalizacao de telefone, remocao de
+ * emoji, horario de silencio e sorteio da pausa entre mensagens.
+ */
+
+/**
+ * Converte um telefone brasileiro digitado de qualquer jeito em
+ * "55" + DDD + numero, so digitos. Devolve null se nao parecer um telefone.
+ */
+export function normalizeBrazilPhone(input: string): string | null {
+  let digits = input.replace(/\D/g, "");
+  if (digits.length >= 12 && digits.startsWith("55")) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  if (digits.length < 10 || digits.length > 11) return null;
+  return `55${digits}`;
+}
+
+const EMOJI_PATTERN =
+  /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}‍️⃣]/gu;
+
+/** Remove emoji (inclusive compostos e tons de pele) sem mexer em acentos. */
+export function stripEmoji(text: string): string {
+  return text
+    .replace(EMOJI_PATTERN, "")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]{2,}/g, " ").trim())
+    .join("\n");
+}
+
+function brasiliaHour(date: Date): number {
+  const hour = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    hour: "numeric",
+    hourCycle: "h23",
+  }).format(date);
+  return Number(hour);
+}
+
+/**
+ * Diz se o instante cai no horario de silencio [startHour, endHour) em
+ * Brasilia. A janela pode atravessar a meia-noite (ex.: 22h as 7h).
+ */
+export function isQuietHour(date: Date, startHour: number, endHour: number): boolean {
+  const hour = brasiliaHour(date);
+  if (startHour === endHour) return false;
+  if (startHour < endHour) return hour >= startHour && hour < endHour;
+  return hour >= startHour || hour < endHour;
+}
+
+/** Sorteia a pausa entre duas mensagens, em milissegundos. */
+export function randomDelayMs(
+  minSeconds: number,
+  maxSeconds: number,
+  random: () => number = Math.random,
+): number {
+  const span = Math.max(0, maxSeconds - minSeconds);
+  return Math.round((minSeconds + random() * span) * 1000);
+}
