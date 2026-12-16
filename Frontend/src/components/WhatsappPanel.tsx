@@ -171,11 +171,34 @@ export function WhatsappPanel() {
     }
   }
 
+  // O teste mostra o que chega de verdade: os campos {nome}, {bot}... sao
+  // trocados pelos mesmos dados de exemplo da previa.
+  function fillTestVars(text: string, link = `${window.location.origin}/admin`) {
+    return fillPreview(text, { ...previewVars, bot: settings?.botName ?? "Maki", link });
+  }
+
+  async function sendTestText(text: string) {
+    if (!testPhone.trim()) {
+      toast.error("Preencha o número em \"Enviar mensagem de teste\" primeiro.");
+      return;
+    }
+    setBusy("test");
+    try {
+      await whatsappService.sendTest(testPhone, text);
+      toast.success("Mensagem de teste na fila.");
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error, "Não foi possível enviar o teste."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleTest(event: FormEvent) {
     event.preventDefault();
     setBusy("test");
     try {
-      await whatsappService.sendTest(testPhone, testMessage);
+      await whatsappService.sendTest(testPhone, testMessage.trim() ? fillTestVars(testMessage) : testMessage);
       toast.success("Mensagem de teste na fila.");
       await refresh();
     } catch (error) {
@@ -423,7 +446,19 @@ export function WhatsappPanel() {
                       onChange={(event) => setSettings({ ...settings, [field.settingKey]: event.target.value })}
                     />
                   </div>
-                  <WhatsappBubble text={settings.useEmoji ? preview : stripEmojiPreview(preview)} />
+                  <div className="space-y-2">
+                    <WhatsappBubble text={settings.useEmoji ? preview : stripEmojiPreview(preview)} />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy !== null || !value.trim()}
+                      onClick={() => void sendTestText(preview)}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Enviar teste deste texto
+                    </Button>
+                  </div>
                 </div>
               );
             })}
@@ -446,9 +481,10 @@ export function WhatsappPanel() {
           </div>
           <div className="space-y-1">
             <Label htmlFor="whatsapp-test-message">Mensagem</Label>
-            <Input
+            <Textarea
               id="whatsapp-test-message"
               placeholder="Teste do bot MakerCar ✅"
+              rows={4}
               value={testMessage}
               onChange={(event) => setTestMessage(event.target.value)}
               maxLength={1000}
