@@ -12,6 +12,7 @@ import {
 import { formatClientInfo, type ClientInfo } from "../utils/request-context.js";
 import { ACCESS_ENTITY, recordAudit } from "./audit-logs.service.js";
 import { uploadCnhPhoto } from "./photo-storage.service.js";
+import { normalizeBrazilPhone } from "./whatsapp/whatsapp-utils.js";
 import { publishUsersUpdate } from "./realtime.service.js";
 
 function toTokenUser(user: {
@@ -94,6 +95,7 @@ export const authService = {
         cnhExpiresAt: user.cnhExpiresAt,
         cnhPhotoUrl: user.cnhPhotoUrl,
         cnhStatus: user.cnhStatus,
+        phone: user.phone,
       },
       permissions: getPermissions(user.role.name),
     };
@@ -156,6 +158,7 @@ export const authService = {
         cnhExpiresAt: user.cnhExpiresAt,
         cnhPhotoUrl: user.cnhPhotoUrl,
         cnhStatus: user.cnhStatus,
+        phone: user.phone,
       },
       permissions: getPermissions(user.role.name),
     };
@@ -227,6 +230,39 @@ export const authService = {
       cnhExpiresAt: user.cnhExpiresAt,
       cnhPhotoUrl: user.cnhPhotoUrl,
       cnhStatus: user.cnhStatus,
+      phone: user.phone,
+    };
+  },
+
+  /** WhatsApp corporativo de quem esta logado (pedido no login, editavel no perfil). */
+  async updatePhone(userId: string, rawPhone: string) {
+    const phone = normalizeBrazilPhone(rawPhone);
+    if (!phone) throw new HttpError(400, "Número de WhatsApp inválido. Use DDD + número.");
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { phone },
+      include: { department: true, role: true },
+    });
+    await recordAudit(prisma, {
+      userId,
+      action: "UPDATE_PHONE",
+      entity: "User",
+      entityId: userId,
+      detail: `WhatsApp: +${phone}`,
+    });
+    publishUsersUpdate(user.id);
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      department: user.department,
+      role: user.role,
+      mustChangePassword: user.mustChangePassword,
+      cnhNumber: user.cnhNumber,
+      cnhExpiresAt: user.cnhExpiresAt,
+      cnhPhotoUrl: user.cnhPhotoUrl,
+      cnhStatus: user.cnhStatus,
+      phone: user.phone,
     };
   },
 
@@ -275,6 +311,7 @@ export const authService = {
         cnhExpiresAt: updatedUser.cnhExpiresAt,
         cnhPhotoUrl: updatedUser.cnhPhotoUrl,
         cnhStatus: updatedUser.cnhStatus,
+        phone: updatedUser.phone,
       },
       permissions: getPermissions(updatedUser.role.name),
     };

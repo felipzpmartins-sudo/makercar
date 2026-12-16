@@ -25,6 +25,11 @@ export const authController = {
     res.json(await authService.updateCnh(req.user.id, req.body));
   },
 
+  async updatePhone(req: Request, res: Response) {
+    if (!req.user) throw new HttpError(401, "Usuário não autenticado.");
+    res.json(await authService.updatePhone(req.user.id, req.body.phone));
+  },
+
   async changePassword(req: Request, res: Response) {
     if (!req.user) {
       throw new HttpError(401, "Usuário não autenticado.");

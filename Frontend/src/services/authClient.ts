@@ -9,6 +9,8 @@ export interface AuthUser {
   cnhExpiresAt: string | null;
   cnhPhotoUrl?: string | null;
   cnhStatus: "PENDING" | "APPROVED" | "REJECTED" | null;
+  /** WhatsApp corporativo ("55" + DDD + numero). Sessoes antigas podem nao ter o campo. */
+  phone?: string | null;
   department: {
     id: string;
     name: string;
@@ -72,6 +74,13 @@ export const authClient = {
         cnh_expires_at: data.cnhExpiresAt,
         cnh_photo_data_url: data.cnhPhotoDataUrl,
       }),
+    });
+  },
+
+  async updatePhone(phone: string) {
+    return apiRequest<AuthUser>("/auth/phone", {
+      method: "PUT",
+      body: JSON.stringify({ phone }),
     });
   },
 

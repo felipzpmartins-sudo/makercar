@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { EmptyState, InlineLoader, Skeleton, FullPageLoader } from "@/components/LoadingStates";
 import { ModuleHeader } from "@/components/ModuleHeader";
 import { PasswordChangeRequired } from "@/components/PasswordChangeRequired";
+import { PhoneRequired } from "@/components/PhoneRequired";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
 import { MyRoomReservations } from "@/components/rooms/MyRoomReservations";
 import { RoomDayAgenda } from "@/components/rooms/RoomDayAgenda";
@@ -71,6 +72,11 @@ function SalasRoute() {
 
   if (session.user.mustChangePassword) {
     return <PasswordChangeRequired session={session} onLogout={logout} />;
+  }
+
+  // Sem WhatsApp cadastrado, o bot nao consegue avisar: pede antes de seguir.
+  if (!session.user.phone) {
+    return <PhoneRequired session={session} onLogout={logout} />;
   }
 
   const isRoomAdmin = canManageRoomsRole(session.user.role.name);

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EmptyState, FullPageLoader, InlineLoader, Skeleton } from "@/components/LoadingStates";
 import { ModuleHeader } from "@/components/ModuleHeader";
 import { PasswordChangeRequired } from "@/components/PasswordChangeRequired";
+import { PhoneRequired } from "@/components/PhoneRequired";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
 import { EquipmentCalendar } from "@/components/equipment/EquipmentCalendar";
 import { EquipmentDetails } from "@/components/equipment/EquipmentDetails";
@@ -103,6 +104,11 @@ function EquipamentosRoute() {
 
   if (session.user.mustChangePassword) {
     return <PasswordChangeRequired session={session} onLogout={logout} />;
+  }
+
+  // Sem WhatsApp cadastrado, o bot nao consegue avisar: pede antes de seguir.
+  if (!session.user.phone) {
+    return <PhoneRequired session={session} onLogout={logout} />;
   }
 
   const isEquipmentAdmin = canManageEquipmentRole(session.user.role.name);

@@ -10,6 +10,7 @@ import {
   refreshSchema,
   registerSchema,
   updateCnhSchema,
+  updatePhoneSchema,
 } from "../validators/auth.validator.js";
 
 export const authRoutes = Router();
@@ -34,6 +35,12 @@ authRoutes.put(
   authenticate,
   validateBody(updateCnhSchema),
   asyncHandler(authController.updateCnh),
+);
+authRoutes.put(
+  "/phone",
+  authenticate,
+  validateBody(updatePhoneSchema),
+  asyncHandler(authController.updatePhone),
 );
 authRoutes.post(
   "/change-password",

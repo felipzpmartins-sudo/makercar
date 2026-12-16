@@ -19,6 +19,7 @@ import { AdminPanel, type AdminSection } from "@/components/AdminPanel";
 import { FullPageLoader } from "@/components/LoadingStates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PasswordChangeRequired } from "@/components/PasswordChangeRequired";
+import { PhoneRequired } from "@/components/PhoneRequired";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
 import { Button } from "@/components/ui/button";
 import { useAdminUsers } from "@/hooks/useAdminUsers";
@@ -234,6 +235,11 @@ function AdminRoute() {
 
   if (session.user.mustChangePassword) {
     return <PasswordChangeRequired session={session} onLogout={logout} />;
+  }
+
+  // Sem WhatsApp cadastrado, o bot nao consegue avisar: pede antes de seguir.
+  if (!session.user.phone) {
+    return <PhoneRequired session={session} onLogout={logout} />;
   }
 
   const navigationItems = [

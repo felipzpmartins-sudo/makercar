@@ -7,6 +7,7 @@ import { FullPageLoader } from "@/components/LoadingStates";
 import { ModuleHeader } from "@/components/ModuleHeader";
 import { RoomPhoto } from "@/components/rooms/RoomPhoto";
 import { PasswordChangeRequired } from "@/components/PasswordChangeRequired";
+import { PhoneRequired } from "@/components/PhoneRequired";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { readPickupInProgress } from "@/utils/pickupDraft";
 import { canAccessAdminRole, canManageEquipmentRole, canManageRoomsRole } from "@/utils/roles";
@@ -59,6 +60,11 @@ function CentralRoute() {
 
   if (session.user.mustChangePassword) {
     return <PasswordChangeRequired session={session} onLogout={logout} />;
+  }
+
+  // Sem WhatsApp cadastrado, o bot nao consegue avisar: pede antes de seguir.
+  if (!session.user.phone) {
+    return <PhoneRequired session={session} onLogout={logout} />;
   }
 
   if (isResumingPickup) {

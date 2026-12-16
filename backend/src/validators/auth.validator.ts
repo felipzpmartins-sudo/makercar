@@ -18,6 +18,10 @@ export const updateCnhSchema = z.object({
   cnh_photo_data_url: z.string().min(30),
 });
 
+export const updatePhoneSchema = z.object({
+  phone: z.string().trim().min(8).max(30),
+});
+
 export const refreshSchema = z.object({
   refresh_token: z.string().min(1),
 });

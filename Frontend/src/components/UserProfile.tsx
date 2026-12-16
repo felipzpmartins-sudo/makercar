@@ -10,6 +10,7 @@ import {
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
+import { PhoneField, phoneForInput } from "@/components/PhoneField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient, type AuthUser } from "@/services/authClient";
@@ -26,10 +27,28 @@ export function UserProfile({ user }: UserProfileProps) {
   const [cnhExpiresAt, setCnhExpiresAt] = useState(user.cnhExpiresAt?.slice(0, 10) ?? "");
   const [cnhPhotoDataUrl, setCnhPhotoDataUrl] = useState("");
   const [isSavingCnh, setIsSavingCnh] = useState(false);
+  const [phone, setPhone] = useState(phoneForInput(user.phone));
+  const [isSavingPhone, setIsSavingPhone] = useState(false);
   const hasCnhOnFile = Boolean(user.cnhNumber && user.cnhExpiresAt && user.cnhStatus);
   const [isReplacingCnh, setIsReplacingCnh] = useState(
     !hasCnhOnFile || user.cnhStatus === "REJECTED",
   );
+
+  async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSavingPhone(true);
+    try {
+      const updatedUser = await authClient.updatePhone(phone);
+      const session = getStoredAuthSession();
+      if (session) saveAuthSession({ ...session, user: updatedUser });
+      setPhone(phoneForInput(updatedUser.phone));
+      toast.success("WhatsApp atualizado.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar o WhatsApp.");
+    } finally {
+      setIsSavingPhone(false);
+    }
+  }
 
   async function handleCnhSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,6 +111,24 @@ export function UserProfile({ user }: UserProfileProps) {
           isSupreme={isSupremeOwnerRole(user.role.name)}
         />
       </div>
+
+      <form
+        className="mt-6 flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-end"
+        onSubmit={handlePhoneSubmit}
+      >
+        <div className="flex-1 space-y-1">
+          <label htmlFor="profile-phone" className="text-sm font-medium text-foreground">
+            WhatsApp corporativo
+          </label>
+          <p className="text-xs text-muted-foreground">
+            O Maki, bot do MakerCar, avisa por aqui sobre retirada e devolução.
+          </p>
+          <PhoneField id="profile-phone" value={phone} onChange={setPhone} required />
+        </div>
+        <Button type="submit" disabled={isSavingPhone || !phone.trim()}>
+          Salvar WhatsApp
+        </Button>
+      </form>
 
       {hasCnhOnFile && !isReplacingCnh ? (
         <div className="mt-6 flex flex-col gap-4 rounded-lg border border-border bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
