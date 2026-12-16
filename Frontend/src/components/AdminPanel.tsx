@@ -86,10 +86,13 @@ interface AdminPanelProps {
   canUseOwnerTools: boolean;
   /** Auditoria: so o Imperador Supremo. O backend confere de novo. */
   canViewAudit: boolean;
+  /** Trocar o nome de alguem: so o Imperador Supremo. O backend confere de novo. */
+  canRenameUsers: boolean;
   currentUserId: string;
   onChangeUserRole: (userId: string, roleId: string) => void;
   onChangeCnhStatus: (userId: string, status: "PENDING" | "APPROVED" | "REJECTED") => void;
   onDeleteUser: (userId: string) => void;
+  onRenameUser: (userId: string, name: string) => Promise<boolean> | boolean | void;
   onResetUserPassword: (userId: string, password: string) => Promise<boolean> | boolean | void;
   onChangeVehicleStatus: (vehicleId: string, status: VehicleStatus) => void;
   onChangeVehicleSupportOnly: (vehicleId: string, supportOnly: boolean) => void;
@@ -178,10 +181,12 @@ export function AdminPanel({
   canEditReservationSchedule,
   canUseOwnerTools,
   canViewAudit,
+  canRenameUsers,
   currentUserId,
   onChangeUserRole,
   onChangeCnhStatus,
   onDeleteUser,
+  onRenameUser,
   onResetUserPassword,
   onChangeVehicleStatus,
   onChangeVehicleSupportOnly,
@@ -216,6 +221,8 @@ export function AdminPanel({
   const [periodFilter, setPeriodFilter] = useState("");
   const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [renameTarget, setRenameTarget] = useState<AdminUser | null>(null);
+  const [newName, setNewName] = useState("");
   const [auditReservation, setAuditReservation] = useState<Reservation | null>(null);
   const [rejectionReservation, setRejectionReservation] = useState<Reservation | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -449,6 +456,18 @@ export function AdminPanel({
     }
   }
 
+  async function handleRenameUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = newName.trim();
+    if (!renameTarget || name.length < 2) return;
+
+    const success = await onRenameUser(renameTarget.id, name);
+    if (success !== false) {
+      setRenameTarget(null);
+      setNewName("");
+    }
+  }
+
   return (
     <>
       <section id="administracao" className="scroll-mt-24 space-y-8">
@@ -502,9 +521,14 @@ export function AdminPanel({
               currentUserId={currentUserId}
               isLoading={isLoadingUsers}
               canManageUsers={canManageUsers}
+              canRenameUsers={canRenameUsers}
               onChangeUserRole={onChangeUserRole}
               onChangeCnhStatus={onChangeCnhStatus}
               onDeleteUser={onDeleteUser}
+              onOpenRename={(user) => {
+                setRenameTarget(user);
+                setNewName(user.name);
+              }}
               onOpenPasswordReset={(user) => {
                 setPasswordUser(user);
                 setNewPassword("");
@@ -908,6 +932,53 @@ export function AdminPanel({
         </DialogContent>
       </Dialog>
       <Dialog
+        open={Boolean(renameTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRenameTarget(null);
+            setNewName("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Editar nome</DialogTitle>
+            <DialogDescription>
+              Novo nome para {renameTarget?.name} - {renameTarget?.email}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleRenameUser} className="space-y-4">
+            <Input
+              minLength={2}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              placeholder="Nome completo"
+              autoComplete="off"
+              required
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRenameTarget(null);
+                  setNewName("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={newName.trim().length < 2 || newName.trim() === renameTarget?.name}
+              >
+                <Pencil className="h-4 w-4" />
+                Salvar nome
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
         open={Boolean(passwordUser)}
         onOpenChange={(open) => {
           if (!open) {
@@ -1232,9 +1303,11 @@ function AdminUsersTable({
   currentUserId,
   isLoading,
   canManageUsers,
+  canRenameUsers,
   onChangeUserRole,
   onChangeCnhStatus,
   onDeleteUser,
+  onOpenRename,
   onOpenPasswordReset,
 }: {
   users: AdminUser[];
@@ -1242,9 +1315,11 @@ function AdminUsersTable({
   currentUserId: string;
   isLoading: boolean;
   canManageUsers: boolean;
+  canRenameUsers: boolean;
   onChangeUserRole: (userId: string, roleId: string) => void;
   onChangeCnhStatus: (userId: string, status: "PENDING" | "APPROVED" | "REJECTED") => void;
   onDeleteUser: (userId: string) => void;
+  onOpenRename: (user: AdminUser) => void;
   onOpenPasswordReset: (user: AdminUser) => void;
 }) {
   // Declarado antes dos early returns: a ordem dos hooks precisa ser estavel.
@@ -1393,6 +1468,18 @@ function AdminUsersTable({
               <TableCell>
                 {canManageUsers ? (
                   <div className="flex flex-wrap gap-2">
+                    {canRenameUsers ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onOpenRename(user)}
+                        title="Editar nome"
+                      >
+                        <Pencil className="h-4 w-4" />
+                        Nome
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       variant="outline"

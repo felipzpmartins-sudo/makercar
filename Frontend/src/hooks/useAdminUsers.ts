@@ -84,6 +84,18 @@ export function useAdminUsers(enabled: boolean, canManageUsers: boolean) {
     }
   }
 
+  async function renameUser(userId: string, name: string) {
+    try {
+      await userService.updateName(userId, name);
+      await refreshUsers();
+      toast.success("Nome do usuário atualizado.");
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível alterar o nome.");
+      return false;
+    }
+  }
+
   async function resetUserPassword(userId: string, password: string) {
     try {
       await userService.updatePassword(userId, password);
@@ -104,6 +116,7 @@ export function useAdminUsers(enabled: boolean, canManageUsers: boolean) {
     changeUserRole,
     changeCnhStatus,
     deleteUser,
+    renameUser,
     resetUserPassword,
   };
 }

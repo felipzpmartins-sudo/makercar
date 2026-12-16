@@ -2,7 +2,7 @@ import { CnhStatus } from "@prisma/client";
 import { z } from "zod";
 
 export const createUserSchema = z.object({
-  name: z.string().min(2),
+  name: z.string().trim().min(2),
   email: z.string().email(),
   password: z.string().min(8),
   department_id: z.string().uuid(),

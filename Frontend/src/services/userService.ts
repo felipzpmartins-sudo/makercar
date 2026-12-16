@@ -50,6 +50,13 @@ export const userService = {
     });
   },
 
+  updateName(userId: string, name: string) {
+    return apiRequest<AdminUser>(`/users/${userId}`, {
+      method: "PUT",
+      body: JSON.stringify({ name }),
+    });
+  },
+
   updatePassword(userId: string, password: string) {
     return apiRequest<AdminUser>(`/users/${userId}`, {
       method: "PUT",

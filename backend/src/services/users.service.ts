@@ -184,6 +184,15 @@ export const usersService = {
   ) {
     const currentUser = await this.get(id);
     assertSupremeOwnerIsNotRemoved(currentUser, data);
+    // Trocar o nome de alguem e exclusivo do Imperador Supremo, mesmo que outro
+    // perfil receba "users:manage" no futuro.
+    if (
+      data.name !== undefined &&
+      data.name !== currentUser.name &&
+      !isSupremeOwner(actor)
+    ) {
+      throw new HttpError(403, "Somente o Imperador Supremo pode alterar o nome de um usuário.");
+    }
     await assertRoleAssignmentIsAllowed({
       email: data.email ?? currentUser.email,
       role_id: data.role_id,

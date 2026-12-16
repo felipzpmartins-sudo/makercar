@@ -69,6 +69,8 @@ function AdminRoute() {
     sessionHasPermission(session?.permissions, "vehicles:reset-mileage");
   // Auditoria e exclusiva do dono: o backend exige "audit:read" e isSupremeOwner().
   const canViewAudit = isSupremeOwnerRole(session?.user.role.name);
+  // Trocar o nome de alguem tambem e exclusivo do dono; o backend confere de novo.
+  const canRenameUsers = isSupremeOwnerRole(session?.user.role.name);
 
   const refreshDeletedReservations = useCallback(async () => {
     if (!isSupremeOwnerRole(session?.user.role.name)) {
@@ -93,6 +95,7 @@ function AdminRoute() {
     changeUserRole,
     changeCnhStatus,
     deleteUser,
+    renameUser,
     resetUserPassword,
   } = useAdminUsers(canReviewCnh, canManageUsers);
 
@@ -368,10 +371,12 @@ function AdminRoute() {
             canEditReservationSchedule={canEditReservationSchedule}
             canUseOwnerTools={canUseOwnerTools}
             canViewAudit={canViewAudit}
+            canRenameUsers={canRenameUsers}
             currentUserId={session.user.id}
             onChangeUserRole={changeUserRole}
             onChangeCnhStatus={changeCnhStatus}
             onDeleteUser={deleteUser}
+            onRenameUser={renameUser}
             onResetUserPassword={resetUserPassword}
             onChangeVehicleStatus={changeVehicleStatus}
             onChangeVehicleSupportOnly={changeVehicleSupportOnly}
