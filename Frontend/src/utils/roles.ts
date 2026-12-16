@@ -41,6 +41,11 @@ export function canManageRoomsRole(roleName?: string) {
   return canAccessAdminRole(roleName);
 }
 
+/** Nome do perfil como aparece na tela: "Colaborador" e mostrado como "Usuário". */
+export function roleLabel(roleName: string) {
+  return roleName === "Colaborador" ? "Usuário" : roleName;
+}
+
 export function isSupremeOwnerRole(roleName?: string) {
   return roleName === SUPREME_OWNER_ROLE;
 }

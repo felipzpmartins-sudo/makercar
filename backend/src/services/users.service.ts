@@ -4,9 +4,13 @@ import { prisma } from "../database/prisma.js";
 import { usersRepository } from "../repositories/users.repository.js";
 import { HttpError } from "../utils/http-error.js";
 import {
+  isSupremeOwner,
   SUPREME_OWNER_EMAIL,
   SUPREME_OWNER_ROLE_NAME,
 } from "../utils/permissions.js";
+
+/** Perfil que a conta do dono mostra para os outros administradores. */
+const COMMON_ROLE_NAME = "Colaborador";
 import type { AccessTokenPayload } from "../utils/tokens.js";
 import { recordAudit } from "./audit-logs.service.js";
 import { publishUsersUpdate } from "./realtime.service.js";
@@ -82,6 +86,29 @@ function assertSupremeOwnerIsNotRemoved(currentUser: {
   if (data.active === false) {
     throw new HttpError(403, "A conta do dono não pode ser desativada.");
   }
+}
+
+type UserWithRole = { role: { id: string; name: string } };
+
+/**
+ * O perfil "Imperador Supremo" e conhecido so pelo dono. Para qualquer outra
+ * pessoa que liste usuarios (CEO, Administrador), a conta do dono aparece
+ * como um usuario comum: trocamos o perfil pelo de Colaborador antes de a
+ * resposta sair do servidor, para que nem a tela nem a API revelem o cargo.
+ */
+export async function hideOwnerRole<T extends UserWithRole>(
+  users: T[],
+  viewer: AccessTokenPayload | undefined,
+): Promise<T[]> {
+  if (isSupremeOwner(viewer)) return users;
+  if (!users.some((user) => user.role.name === SUPREME_OWNER_ROLE_NAME)) return users;
+
+  const commonRole = await prisma.role.findUnique({ where: { name: COMMON_ROLE_NAME } });
+  if (!commonRole) throw new HttpError(500, "Perfil padrão não encontrado.");
+
+  return users.map((user) =>
+    user.role.name === SUPREME_OWNER_ROLE_NAME ? { ...user, role: commonRole } : user,
+  );
 }
 
 export const usersService = {

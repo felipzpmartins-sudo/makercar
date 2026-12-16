@@ -68,7 +68,7 @@ import {
   getPartiallyReservedDates,
   type BusyPeriod,
 } from "@/utils/availability";
-import { isSupremeOwnerRole } from "@/utils/roles";
+import { isSupremeOwnerRole, roleLabel } from "@/utils/roles";
 import { toast } from "sonner";
 
 interface AdminPanelProps {
@@ -1298,10 +1298,16 @@ function AdminUsersTable({
               <TableCell>{user.email}</TableCell>
               <TableCell>{user.department.name}</TableCell>
               <TableCell>
-                {!canManageUsers || isSupremeOwnerRole(user.role.name) ? (
+                {isSupremeOwnerRole(user.role.name) ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-subtle px-2.5 py-1 text-xs font-semibold text-warning-subtle-foreground ring-1 ring-warning/20">
                     <Crown className="h-3.5 w-3.5" />
                     {user.role.name}
+                  </span>
+                ) : !canManageUsers ? (
+                  // Os outros administradores so leem o perfil. A conta do dono
+                  // ja chega do backend como Colaborador e aparece como "Usuário".
+                  <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    {roleLabel(user.role.name)}
                   </span>
                 ) : (
                   <NativeSelect
@@ -1311,7 +1317,7 @@ function AdminUsersTable({
                   >
                     {manageableRoles.map((role) => (
                       <option key={role.id} value={role.id}>
-                        {role.name === "Colaborador" ? "Usuario" : role.name}
+                        {roleLabel(role.name)}
                       </option>
                     ))}
                   </NativeSelect>

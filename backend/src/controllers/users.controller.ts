@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 
-import { usersService } from "../services/users.service.js";
+import { hideOwnerRole, usersService } from "../services/users.service.js";
 import { HttpError } from "../utils/http-error.js";
 
 function requireUser(req: Request) {
@@ -9,12 +9,13 @@ function requireUser(req: Request) {
 }
 
 export const usersController = {
-  async list(_req: Request, res: Response) {
-    res.json(await usersService.list());
+  async list(req: Request, res: Response) {
+    res.json(await hideOwnerRole(await usersService.list(), req.user));
   },
 
   async get(req: Request, res: Response) {
-    res.json(await usersService.get(String(req.params.id)));
+    const [user] = await hideOwnerRole([await usersService.get(String(req.params.id))], req.user);
+    res.json(user);
   },
 
   async create(req: Request, res: Response) {
@@ -29,13 +30,10 @@ export const usersController = {
   },
 
   async reviewCnh(req: Request, res: Response) {
-    res.json(
-      await usersService.reviewCnh(
-        String(req.params.id),
-        req.body.cnh_status,
-        requireUser(req),
-      ),
-    );
+    const actor = requireUser(req);
+    const user = await usersService.reviewCnh(String(req.params.id), req.body.cnh_status, actor);
+    const [visible] = await hideOwnerRole([user], actor);
+    res.json(visible);
   },
 
   async delete(req: Request, res: Response) {
