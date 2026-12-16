@@ -13,6 +13,8 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
   CORS_ORIGIN: z.string().default("*"),
   PHOTO_STORAGE_DIR: z.string().default("/data/photos"),
+  // Sessao do WhatsApp do bot; fica no mesmo volume das fotos no Railway.
+  WHATSAPP_AUTH_DIR: z.string().default("/data/whatsapp-auth"),
   PUBLIC_API_URL: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().url().optional(),
