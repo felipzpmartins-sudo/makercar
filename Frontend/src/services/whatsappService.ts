@@ -21,7 +21,17 @@ export interface WhatsappSettings {
   quietEndHour: number;
   /** Segundos mostrando "digitando..." antes de cada mensagem (0 desliga). */
   typingSeconds: number;
+  botName: string;
+  /** Recebe o aviso de reserva nova (Juliana). */
+  approverPhone: string | null;
+  /** null = usa o texto padrao. */
+  pickupTemplate: string | null;
+  returnTemplate: string | null;
+  approvalTemplate: string | null;
+  defaultTemplates?: Record<WhatsappTemplateKey, string>;
 }
+
+export type WhatsappTemplateKey = "pickup" | "return" | "approval";
 
 export interface WhatsappMessage {
   id: string;

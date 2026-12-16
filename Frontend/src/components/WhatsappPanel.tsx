@@ -1,12 +1,15 @@
-import { Loader2, MessageCircle, Plug, RefreshCw, Send, Unplug } from "lucide-react";
+import { Loader2, MessageCircle, Plug, RefreshCw, RotateCcw, Send, Unplug } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { PhoneField, phoneForInput } from "@/components/PhoneField";
+import { fillPreview, stripEmojiPreview, WhatsappBubble } from "@/components/WhatsappBubble";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -19,6 +22,7 @@ import {
   type WhatsappMessage,
   type WhatsappSettings,
   type WhatsappStatus,
+  type WhatsappTemplateKey,
   whatsappService,
 } from "@/services/whatsappService";
 
@@ -43,6 +47,58 @@ const messageLabel: Record<WhatsappMessage["status"], { text: string; variant: B
   SENT: { text: "Enviada", variant: "success" },
   FAILED: { text: "Falhou", variant: "danger" },
 };
+
+const previewVars = {
+  nome: "Roberto",
+  nome_completo: "Roberto Bonetti Campos",
+  veiculo: "Renault Kwid Branco",
+  placa: "FXC0I09",
+  retirada: "15/12 às 17:30",
+  devolucao: "16/12 às 08:30",
+  motivo: "Visita ao cliente",
+};
+
+const templateFields: Array<{
+  key: WhatsappTemplateKey;
+  settingKey: "pickupTemplate" | "returnTemplate" | "approvalTemplate";
+  label: string;
+  when: string;
+  link: string;
+}> = [
+  {
+    key: "pickup",
+    settingKey: "pickupTemplate",
+    label: "Lembrete de retirada",
+    when: "Para quem reservou, 5 min depois do horário de retirada, se ainda não registrou.",
+    link: "https://makercar…/frota",
+  },
+  {
+    key: "return",
+    settingKey: "returnTemplate",
+    label: "Lembrete de devolução",
+    when: "Para quem reservou, 5 min depois do horário de devolução, se ainda não registrou.",
+    link: "https://makercar…/frota",
+  },
+  {
+    key: "approval",
+    settingKey: "approvalTemplate",
+    label: "Reserva nova para aprovar",
+    when: "Para o WhatsApp de quem aprova, assim que alguém cria uma reserva de veículo.",
+    link: "https://makercar…/admin",
+  },
+];
+
+/** Prepara as configuracoes para editar: textos padrao visiveis e telefone sem o 55. */
+function toForm(settings: WhatsappSettings): WhatsappSettings {
+  const defaults = settings.defaultTemplates;
+  return {
+    ...settings,
+    approverPhone: phoneForInput(settings.approverPhone),
+    pickupTemplate: settings.pickupTemplate ?? defaults?.pickup ?? "",
+    returnTemplate: settings.returnTemplate ?? defaults?.return ?? "",
+    approvalTemplate: settings.approvalTemplate ?? defaults?.approval ?? "",
+  };
+}
 
 function formatPhone(phone: string) {
   const match = phone.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
@@ -85,7 +141,7 @@ export function WhatsappPanel() {
 
   useEffect(() => {
     void refresh();
-    whatsappService.settings().then(setSettings, (error) =>
+    whatsappService.settings().then((loaded) => setSettings(toForm(loaded)), (error) =>
       toast.error(errorMessage(error, "Não foi possível carregar as configurações.")),
     );
     const timer = window.setInterval(() => void refresh(), POLL_MS);
@@ -134,7 +190,18 @@ export function WhatsappPanel() {
     if (!settings) return;
     setBusy("settings");
     try {
-      setSettings(await whatsappService.updateSettings(settings));
+      const { defaultTemplates: _defaults, ...payload } = settings;
+      setSettings(
+        toForm(
+          await whatsappService.updateSettings({
+            ...payload,
+            approverPhone: payload.approverPhone ?? "",
+            pickupTemplate: payload.pickupTemplate ?? "",
+            returnTemplate: payload.returnTemplate ?? "",
+            approvalTemplate: payload.approvalTemplate ?? "",
+          }),
+        ),
+      );
       toast.success("Configurações salvas.");
     } catch (error) {
       toast.error(errorMessage(error, "Não foi possível salvar as configurações."));
@@ -294,25 +361,88 @@ export function WhatsappPanel() {
         )}
       </section>
 
+      {/* Mensagens do bot */}
+      <section className="rounded-md border border-border p-4">
+        <h4 className="font-semibold text-foreground">Mensagens do bot</h4>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Campos que o bot preenche: {"{nome}"} (primeiro nome), {"{nome_completo}"}, {"{bot}"},{" "}
+          {"{veiculo}"}, {"{placa}"}, {"{retirada}"}, {"{devolucao}"}, {"{motivo}"} e {"{link}"}. Use
+          *asteriscos* para negrito. O balão mostra como chega, com dados de exemplo.
+        </p>
+        {settings ? (
+          <form className="mt-4 space-y-6" onSubmit={handleSaveSettings}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="whatsapp-bot-name">Nome do bot</Label>
+                <Input
+                  id="whatsapp-bot-name"
+                  maxLength={30}
+                  value={settings.botName}
+                  onChange={(event) => setSettings({ ...settings, botName: event.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="whatsapp-approver-phone">WhatsApp de quem aprova as reservas</Label>
+                <PhoneField
+                  id="whatsapp-approver-phone"
+                  value={settings.approverPhone ?? ""}
+                  onChange={(value) => setSettings({ ...settings, approverPhone: value })}
+                />
+              </div>
+            </div>
+
+            {templateFields.map((field) => {
+              const value = settings[field.settingKey] ?? "";
+              const preview = fillPreview(value, { ...previewVars, bot: settings.botName, link: field.link });
+              return (
+                <div key={field.key} className="grid gap-3 lg:grid-cols-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor={`whatsapp-template-${field.key}`}>{field.label}</Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setSettings({
+                            ...settings,
+                            [field.settingKey]: settings.defaultTemplates?.[field.key] ?? "",
+                          })
+                        }
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Restaurar padrão
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{field.when}</p>
+                    <Textarea
+                      id={`whatsapp-template-${field.key}`}
+                      rows={9}
+                      maxLength={1000}
+                      value={value}
+                      onChange={(event) => setSettings({ ...settings, [field.settingKey]: event.target.value })}
+                    />
+                  </div>
+                  <WhatsappBubble text={settings.useEmoji ? preview : stripEmojiPreview(preview)} />
+                </div>
+              );
+            })}
+
+            <Button type="submit" disabled={busy !== null}>
+              {busy === "settings" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Salvar mensagens
+            </Button>
+          </form>
+        ) : null}
+      </section>
+
       {/* Teste */}
       <section className="rounded-md border border-border p-4">
         <h4 className="font-semibold text-foreground">Enviar mensagem de teste</h4>
         <form className="mt-3 grid gap-3 sm:grid-cols-[14rem_1fr_auto] sm:items-end" onSubmit={handleTest}>
           <div className="space-y-1">
             <Label htmlFor="whatsapp-test-phone">Número (DDD + número)</Label>
-            {/* Todos os numeros sao do Brasil: o +55 e fixo e o backend completa. */}
-            <div className="flex items-center rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
-              <span className="border-r border-input px-3 text-sm font-medium text-muted-foreground">+55</span>
-              <Input
-                id="whatsapp-test-phone"
-                inputMode="tel"
-                placeholder="11 98765-4321"
-                className="border-0 shadow-none focus-visible:ring-0"
-                value={testPhone}
-                onChange={(event) => setTestPhone(event.target.value)}
-                required
-              />
-            </div>
+            <PhoneField id="whatsapp-test-phone" value={testPhone} onChange={setTestPhone} required />
           </div>
           <div className="space-y-1">
             <Label htmlFor="whatsapp-test-message">Mensagem</Label>
