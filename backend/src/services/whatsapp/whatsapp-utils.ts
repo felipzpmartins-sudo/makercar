@@ -59,3 +59,25 @@ export function randomDelayMs(
   const span = Math.max(0, maxSeconds - minSeconds);
   return Math.round((minSeconds + random() * span) * 1000);
 }
+
+export interface PacingSettings {
+  minDelaySeconds: number;
+  maxDelaySeconds: number;
+  quietStartHour: number;
+  quietEndHour: number;
+}
+
+/** Devolve a mensagem de erro das configuracoes de ritmo, ou null se estiverem validas. */
+export function validateSettings(settings: PacingSettings): string | null {
+  const { minDelaySeconds, maxDelaySeconds, quietStartHour, quietEndHour } = settings;
+  if (minDelaySeconds < 5) return "A pausa mínima é de 5 segundos.";
+  if (minDelaySeconds > maxDelaySeconds) return "A pausa mínima não pode ser maior que a máxima.";
+  const validHour = (hour: number) => Number.isInteger(hour) && hour >= 0 && hour <= 23;
+  if (!validHour(quietStartHour) || !validHour(quietEndHour)) {
+    return "As horas de silêncio vão de 0 a 23.";
+  }
+  if (quietStartHour === quietEndHour) {
+    return "O início e o fim do silêncio precisam ser diferentes.";
+  }
+  return null;
+}

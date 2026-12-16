@@ -6,6 +6,7 @@ import {
   normalizeBrazilPhone,
   randomDelayMs,
   stripEmoji,
+  validateSettings,
 } from "./whatsapp-utils.js";
 
 describe("normalizeBrazilPhone", () => {
@@ -75,5 +76,35 @@ describe("randomDelayMs", () => {
   it("não passa do máximo", () => {
     const value = randomDelayMs(20, 40, () => 0.999);
     assert.ok(value <= 40000 && value >= 39000, String(value));
+  });
+});
+
+describe("validateSettings", () => {
+  const ok = { minDelaySeconds: 20, maxDelaySeconds: 40, quietStartHour: 22, quietEndHour: 7 };
+
+  it("aceita os valores padrão", () => {
+    assert.equal(validateSettings(ok), null);
+  });
+
+  it("recusa pausa mínima abaixo de 5 segundos", () => {
+    assert.equal(validateSettings({ ...ok, minDelaySeconds: 4 }), "A pausa mínima é de 5 segundos.");
+  });
+
+  it("recusa mínimo maior que o máximo", () => {
+    assert.equal(
+      validateSettings({ ...ok, minDelaySeconds: 50 }),
+      "A pausa mínima não pode ser maior que a máxima.",
+    );
+  });
+
+  it("recusa hora fora de 0 a 23", () => {
+    assert.equal(validateSettings({ ...ok, quietEndHour: 24 }), "As horas de silêncio vão de 0 a 23.");
+  });
+
+  it("recusa início igual ao fim do silêncio", () => {
+    assert.equal(
+      validateSettings({ ...ok, quietStartHour: 7 }),
+      "O início e o fim do silêncio precisam ser diferentes.",
+    );
   });
 });
