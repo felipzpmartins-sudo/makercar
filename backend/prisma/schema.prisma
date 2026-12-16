@@ -50,6 +50,8 @@ model User {
   cnhPhotoPublicId   String?    @map("cnh_photo_public_id")
   cnhStatus          CnhStatus? @map("cnh_status")
   cnhReviewedAt      DateTime?  @map("cnh_reviewed_at")
+  /// WhatsApp corporativo: "55" + DDD + numero. Pedido no login.
+  phone              String?
   createdAt          DateTime   @default(now()) @map("created_at")
   updatedAt          DateTime   @updatedAt @map("updated_at")
 
@@ -64,8 +66,8 @@ model User {
   equipmentReservations         EquipmentReservation[]      @relation("EquipmentReservationRequester")
   reviewedEquipmentReservations EquipmentReservation[]      @relation("EquipmentReservationReviewer")
   equipmentReservationLogs      EquipmentReservationLog[]
-  roomReservations              MeetingRoomReservation[]     @relation("MeetingRoomReservationRequester")
-  cancelledRoomReservations     MeetingRoomReservation[]     @relation("MeetingRoomReservationCanceller")
+  roomReservations              MeetingRoomReservation[]    @relation("MeetingRoomReservationRequester")
+  cancelledRoomReservations     MeetingRoomReservation[]    @relation("MeetingRoomReservationCanceller")
   roomReservationLogs           MeetingRoomReservationLog[]
   whatsappMessages              WhatsappMessage[]
 
@@ -131,6 +133,9 @@ model Reservation {
   reviewedById              String?           @map("reviewed_by_id") @db.Uuid
   reviewedAt                DateTime?         @map("reviewed_at")
   deletedAt                 DateTime?         @map("deleted_at")
+  /// Quando o bot lembrou de registrar a retirada/devolucao (uma vez so).
+  pickupReminderSentAt      DateTime?         @map("pickup_reminder_sent_at")
+  returnReminderSentAt      DateTime?         @map("return_reminder_sent_at")
   deletedById               String?           @map("deleted_by_id") @db.Uuid
   createdAt                 DateTime          @default(now()) @map("created_at")
   updatedAt                 DateTime          @updatedAt @map("updated_at")
@@ -353,7 +358,7 @@ enum MeetingRoomStatus {
   UNAVAILABLE
 }
 
-/*
+/**
  * Reserva de sala nasce confirmada — nao ha aprovacao no meio.
  * Sala e um recurso de uso imediato: esperar um administrador para uma reuniao
  * de amanha cedo faria as pessoas voltarem a marcar sala no grupo do WhatsApp.
@@ -477,17 +482,24 @@ model WhatsappMessage {
 
 model WhatsappSettings {
   /// Sempre 1: a tabela guarda uma linha so.
-  id              Int      @id @default(1)
-  useEmoji        Boolean  @default(true) @map("use_emoji")
-  paused          Boolean  @default(false)
-  minDelaySeconds Int      @default(20) @map("min_delay_seconds")
-  maxDelaySeconds Int      @default(40) @map("max_delay_seconds")
+  id               Int      @id @default(1)
+  useEmoji         Boolean  @default(true) @map("use_emoji")
+  paused           Boolean  @default(false)
+  minDelaySeconds  Int      @default(20) @map("min_delay_seconds")
+  maxDelaySeconds  Int      @default(40) @map("max_delay_seconds")
   /// Horas cheias em America/Sao_Paulo.
-  quietStartHour  Int      @default(22) @map("quiet_start_hour")
-  quietEndHour    Int      @default(7) @map("quiet_end_hour")
+  quietStartHour   Int      @default(22) @map("quiet_start_hour")
+  quietEndHour     Int      @default(7) @map("quiet_end_hour")
   /// Segundos mostrando "digitando..." antes de cada mensagem (0 desliga).
-  typingSeconds   Int      @default(60) @map("typing_seconds")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  typingSeconds    Int      @default(60) @map("typing_seconds")
+  botName          String   @default("Maki") @map("bot_name")
+  /// Recebe o aviso de reserva de veiculo para aprovar (Juliana).
+  approverPhone    String?  @map("approver_phone")
+  /// Textos editados no painel; null = padrao do codigo (whatsapp-templates.ts).
+  pickupTemplate   String?  @map("pickup_template")
+  returnTemplate   String?  @map("return_template")
+  approvalTemplate String?  @map("approval_template")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("whatsapp_settings")
 }
