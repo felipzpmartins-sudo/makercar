@@ -291,14 +291,20 @@ export function WhatsappPanel() {
         <h4 className="font-semibold text-foreground">Enviar mensagem de teste</h4>
         <form className="mt-3 grid gap-3 sm:grid-cols-[14rem_1fr_auto] sm:items-end" onSubmit={handleTest}>
           <div className="space-y-1">
-            <Label htmlFor="whatsapp-test-phone">Número</Label>
-            <Input
-              id="whatsapp-test-phone"
-              placeholder="(11) 98765-4321"
-              value={testPhone}
-              onChange={(event) => setTestPhone(event.target.value)}
-              required
-            />
+            <Label htmlFor="whatsapp-test-phone">Número (DDD + número)</Label>
+            {/* Todos os numeros sao do Brasil: o +55 e fixo e o backend completa. */}
+            <div className="flex items-center rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
+              <span className="border-r border-input px-3 text-sm font-medium text-muted-foreground">+55</span>
+              <Input
+                id="whatsapp-test-phone"
+                inputMode="tel"
+                placeholder="11 98765-4321"
+                className="border-0 shadow-none focus-visible:ring-0"
+                value={testPhone}
+                onChange={(event) => setTestPhone(event.target.value)}
+                required
+              />
+            </div>
           </div>
           <div className="space-y-1">
             <Label htmlFor="whatsapp-test-message">Mensagem</Label>

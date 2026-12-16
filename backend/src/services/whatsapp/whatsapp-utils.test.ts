@@ -26,6 +26,11 @@ describe("normalizeBrazilPhone", () => {
     assert.equal(normalizeBrazilPhone("11 3456-7890"), "551134567890");
   });
 
+  it("não confunde o DDD 55 (RS) com o código do país", () => {
+    assert.equal(normalizeBrazilPhone("55 99123-4567"), "5555991234567");
+    assert.equal(normalizeBrazilPhone("+55 55 99123-4567"), "5555991234567");
+  });
+
   it("recusa número curto demais", () => {
     assert.equal(normalizeBrazilPhone("1234"), null);
   });
